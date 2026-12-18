@@ -1,0 +1,17 @@
+# Credenciales y tokens locales: nunca deben subirse al repositorio
+.env
+.env.*
+*.credentials.json
+auth.json
+*oauth-token*
+*secrets*.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Editores y sistema
+.DS_Store
+*.swp
+*.log

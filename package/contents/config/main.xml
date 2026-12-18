@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0
+      http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+    <kcfgfile name=""/>
+    <group name="General">
+        <entry name="refreshInterval" type="Int">
+            <label>Intervalo de actualización en segundos</label>
+            <default>60</default>
+        </entry>
+        <entry name="enableOpencode" type="Bool">
+            <label>Mostrar la cuota de OpenCode Go</label>
+            <default>true</default>
+        </entry>
+        <entry name="enableClaude" type="Bool">
+            <label>Mostrar la cuota de Claude Code</label>
+            <default>true</default>
+        </entry>
+        <entry name="enableAntigravity" type="Bool">
+            <label>Mostrar la cuota de Antigravity</label>
+            <default>true</default>
+        </entry>
+        <entry name="compactProvider" type="String">
+            <label>Proveedor que se muestra en el panel</label>
+            <default>opencode</default>
+        </entry>
+        <entry name="compactMetric" type="String">
+            <label>Métrica que se muestra en el panel</label>
+            <default>monthly</default>
+        </entry>
+        <entry name="showCompactText" type="Bool">
+            <label>Mostrar el porcentaje junto al indicador del panel</label>
+            <default>true</default>
+        </entry>
+        <entry name="opencodeBin" type="String">
+            <label>Nombre o ruta del ejecutable de opencode</label>
+            <default>opencode</default>
+        </entry>
+        <entry name="claudeCredentials" type="String">
+            <label>Ruta del archivo de credenciales de Claude Code</label>
+            <default>~/.claude/.credentials.json</default>
+        </entry>
+        <entry name="antigravityBin" type="String">
+            <label>Nombre o ruta del ejecutable agy de Antigravity (vacío para detectar automáticamente)</label>
+            <default></default>
+        </entry>
+    </group>
+</kcfg>

@@ -1,0 +1,21 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "mortasoft"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "Monitorea las cuotas de OpenCode Go, Claude Code y Antigravity (ventanas de 5 horas, semanales, mensuales y presupuestos).",
+        "Description[en]": "Monitor OpenCode Go, Claude Code and Antigravity quotas (5-hour, weekly, monthly windows and budgets).",
+        "Icon": "speedometer",
+        "Id": "org.mortasoft.opencodequota",
+        "License": "MIT",
+        "Name": "Cuotas de IA",
+        "Name[en]": "AI Quotas",
+        "Version": "2.0.0",
+        "Website": "https://github.com/mortasoft/aimeter"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}
