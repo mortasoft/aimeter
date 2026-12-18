@@ -54,7 +54,7 @@ PlasmoidItem {
 
     // Selecciona la métrica que se muestra en el indicador del panel.
     readonly property var compactSelection: {
-        var wanted = Plasmoid.configuration.compactProvider || "opencode";
+        var wanted = Plasmoid.configuration.compactProvider || "max";
         var metric = wanted === "max" ? "max" : (Plasmoid.configuration.compactMetric || "max");
 
         var enabledIds = [];
@@ -69,6 +69,60 @@ PlasmoidItem {
         }
 
         var order = [];
+        if (wanted === "average") {
+            var total = 0;
+            var count = 0;
+            var anyLimited = false;
+            for (var a = 0; a < enabledIds.length; ++a) {
+                var aid = enabledIds[a];
+                var ast = root.state[aid];
+                var ares = ast ? ast.result : null;
+                if (!ares) {
+                    continue;
+                }
+                var agroups = ares.groups || [];
+                var matching = [];
+                var all = [];
+                for (var ag = 0; ag < agroups.length; ++ag) {
+                    var ams = agroups[ag].meters || [];
+                    for (var am = 0; am < ams.length; ++am) {
+                        all.push(ams[am]);
+                        if (metric === "max" || ams[am].window === metric) {
+                            matching.push(ams[am]);
+                        }
+                    }
+                }
+                var acands = matching.length > 0 ? matching : all;
+                var providerBest = null;
+                for (var ac = 0; ac < acands.length; ++ac) {
+                    if (!providerBest || acands[ac].percent > providerBest.percent) {
+                        providerBest = acands[ac];
+                    }
+                }
+                if (!providerBest) {
+                    continue;
+                }
+                total += providerBest.percent;
+                count += 1;
+                if (providerBest.limited || providerBest.percent >= 100) {
+                    anyLimited = true;
+                }
+            }
+            if (count === 0) {
+                return null;
+            }
+            var average = total / count;
+            return {
+                providerId: "average",
+                providerTitle: i18n("Promedio de todos"),
+                percent: average,
+                limited: anyLimited || average >= 100,
+                window: metric,
+                key: "average",
+                providerCount: count
+            };
+        }
+
         if (wanted !== "max" && enabledIds.indexOf(wanted) !== -1) {
             order.push(wanted);
         }
@@ -463,6 +517,21 @@ PlasmoidItem {
     }
 
     Component.onCompleted: {
+        // Migración: las versiones anteriores guardaban OpenCode/Mensual como
+        // selección inicial del panel, por lo que el indicador ignoraba al
+        // resto de proveedores. Si siguen esos valores de fábrica, pasar al
+        // máximo global entre todos los proveedores activos.
+        if ((Plasmoid.configuration.compactSelectionVersion || 0) < 1) {
+            var oldProvider = Plasmoid.configuration.compactProvider;
+            var oldMetric = Plasmoid.configuration.compactMetric;
+            if ((!oldProvider || oldProvider === "opencode")
+                && (!oldMetric || oldMetric === "monthly")) {
+                Plasmoid.configuration.compactProvider = "max";
+                Plasmoid.configuration.compactMetric = "max";
+            }
+            Plasmoid.configuration.compactSelectionVersion = 1;
+        }
+
         Plasmoid.configuration.valueChanged.connect(function(key, value) {
             if (key === "enableOpencode") {
                 if (value) {

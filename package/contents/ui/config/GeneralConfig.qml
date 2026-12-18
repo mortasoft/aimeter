@@ -21,14 +21,15 @@ KCM.SimpleKCM {
     property alias cfg_opencodeBin: opencodeBinField.text
     property alias cfg_claudeCredentials: claudeCredentialsField.text
     property alias cfg_antigravityBin: antigravityBinField.text
-    property string cfg_compactProvider: "opencode"
-    property string cfg_compactMetric: "monthly"
+    property string cfg_compactProvider: "max"
+    property string cfg_compactMetric: "max"
 
     readonly property var providerModel: [
         { value: "opencode", label: i18n("OpenCode Go") },
         { value: "claude", label: i18n("Claude") },
         { value: "antigravity", label: i18n("Antigravity") },
-        { value: "max", label: i18n("La más consumida de todos") }
+        { value: "max", label: i18n("La más consumida de todos") },
+        { value: "average", label: i18n("Promedio de todos") }
     ]
 
     readonly property var metricModel: [
@@ -62,7 +63,7 @@ KCM.SimpleKCM {
 
         QQC.ComboBox {
             id: providerCombo
-            Kirigami.FormData.label: i18n("Proveedor en el panel:")
+            Kirigami.FormData.label: i18n("Visualización en el panel:")
 
             model: page.providerModel
             textRole: "label"

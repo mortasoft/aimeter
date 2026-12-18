@@ -13,8 +13,9 @@ las cuotas de:
 ## Características
 
 - Indicador circular en el panel con el porcentaje consumido de la métrica
-  elegida (por defecto: OpenCode Go, límite mensual) y el porcentaje al lado.
-  El color cambia según el consumo: verde, ámbar o rojo.
+  elegida (por defecto: la cuota más consumida entre todos los proveedores
+  activos) y el porcentaje al lado. El color cambia según el consumo: verde,
+  ámbar o rojo.
 - El tooltip del panel resume el estado de todos los proveedores activos
   (OpenCode, Claude y Antigravity).
 - Al hacer clic se abre el detalle con una sección por proveedor:
@@ -76,8 +77,8 @@ muestre el menú):
 | Opción | Descripción | Valor por defecto |
 | --- | --- | --- |
 | Proveedores | Activa/desactiva OpenCode Go, Claude Code y Antigravity | Todos activados |
-| Proveedor en el panel | `OpenCode Go`, `Claude`, `Antigravity` o `La más consumida de todos` | OpenCode Go |
-| Métrica en el panel | `Mensual`, `Semanal`, `Ventana de 5 horas` o `La más consumida del proveedor` | Mensual |
+| Visualización en el panel | `OpenCode Go`, `Claude`, `Antigravity`, `La más consumida de todos` o `Promedio de todos` | La más consumida de todos |
+| Métrica en el panel | `Mensual`, `Semanal`, `Ventana de 5 horas` o `La más consumida del proveedor` | La más consumida del proveedor |
 | Mostrar el porcentaje junto al indicador | Texto junto al anillo del panel | Activado |
 | Actualizar cada (segundos) | Intervalo de consulta (mínimo 15 s) | 60 |
 | Ejecutable de opencode | Nombre o ruta del binario | `opencode` |
@@ -88,7 +89,10 @@ Si la métrica elegida no existe para el proveedor seleccionado (por ejemplo,
 «Mensual» con Claude), el panel muestra automáticamente la ventana más
 consumida de ese proveedor. Con la opción `La más consumida de todos` se
 ignora la métrica y se muestra el porcentaje más alto entre todos los
-proveedores activos.
+proveedores activos. Con `Promedio de todos` se calcula la media entre los
+proveedores activos que tengan datos: para cada proveedor se usa la métrica
+elegida (o su ventana más consumida si no existe) y después se promedian los
+porcentajes.
 
 ## Cómo obtiene los datos
 

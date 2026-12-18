@@ -23,11 +23,15 @@
         </entry>
         <entry name="compactProvider" type="String">
             <label>Proveedor que se muestra en el panel</label>
-            <default>opencode</default>
+            <default>max</default>
         </entry>
         <entry name="compactMetric" type="String">
             <label>Métrica que se muestra en el panel</label>
-            <default>monthly</default>
+            <default>max</default>
+        </entry>
+        <entry name="compactSelectionVersion" type="Int">
+            <label>Versión del esquema de selección del panel</label>
+            <default>0</default>
         </entry>
         <entry name="showCompactText" type="Bool">
             <label>Mostrar el porcentaje junto al indicador del panel</label>
