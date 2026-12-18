@@ -10,6 +10,9 @@ import org.kde.plasma.plasmoid
 import org.kde.plasma.core as PlasmaCore
 import org.kde.plasma.plasma5support as P5Support
 import org.kde.kirigami as Kirigami
+import org.kde.notification
+
+import "historyUtils.js" as HistoryUtils
 
 PlasmoidItem {
     id: root
@@ -21,6 +24,10 @@ PlasmoidItem {
         antigravity: { loading: false, result: null, error: "", updated: 0, request: "", startedAt: 0 }
     })
     property double nowMs: Date.now()
+    property var historySeries: ({})
+    property bool historyLoading: false
+    property bool historyReloadPending: false
+    property var notifiedMeters: ({})
 
     readonly property bool anyLoading: state.opencode.loading || state.claude.loading || state.antigravity.loading
     readonly property bool anyError: state.opencode.error.length > 0 || state.claude.error.length > 0 || state.antigravity.error.length > 0
@@ -68,11 +75,11 @@ PlasmoidItem {
             enabledIds.push("antigravity");
         }
 
-        var order = [];
         if (wanted === "average") {
             var total = 0;
             var count = 0;
             var anyLimited = false;
+            var details = [];
             for (var a = 0; a < enabledIds.length; ++a) {
                 var aid = enabledIds[a];
                 var ast = root.state[aid];
@@ -84,45 +91,65 @@ PlasmoidItem {
                 var matching = [];
                 var all = [];
                 for (var ag = 0; ag < agroups.length; ++ag) {
+                    var agName = agroups[ag].name || "";
                     var ams = agroups[ag].meters || [];
                     for (var am = 0; am < ams.length; ++am) {
-                        all.push(ams[am]);
+                        var item = { meter: ams[am], groupName: agName };
+                        all.push(item);
                         if (metric === "max" || ams[am].window === metric) {
-                            matching.push(ams[am]);
+                            matching.push(item);
                         }
                     }
                 }
                 var acands = matching.length > 0 ? matching : all;
                 var providerBest = null;
                 for (var ac = 0; ac < acands.length; ++ac) {
-                    if (!providerBest || acands[ac].percent > providerBest.percent) {
+                    if (!providerBest || acands[ac].meter.percent > providerBest.meter.percent) {
                         providerBest = acands[ac];
                     }
                 }
                 if (!providerBest) {
                     continue;
                 }
-                total += providerBest.percent;
+                var pm = providerBest.meter;
+                var ptitle = ares.title || aid;
+                total += pm.percent;
                 count += 1;
-                if (providerBest.limited || providerBest.percent >= 100) {
+                var plimited = !!pm.limited || pm.percent >= 100;
+                if (plimited) {
                     anyLimited = true;
                 }
+                details.push({
+                    providerId: aid,
+                    providerTitle: ptitle,
+                    percent: pm.percent,
+                    limited: plimited,
+                    window: pm.window,
+                    key: pm.key,
+                    shortLabel: pm.shortLabel || "",
+                    label: pm.label || "",
+                    resetsAt: pm.resetsAt || 0,
+                    historyKey: HistoryUtils.meterKey(aid, providerBest.groupName, pm.key || "")
+                });
             }
             if (count === 0) {
                 return null;
             }
             var average = total / count;
             return {
+                mode: "average",
                 providerId: "average",
                 providerTitle: i18n("Promedio de todos"),
                 percent: average,
                 limited: anyLimited || average >= 100,
                 window: metric,
                 key: "average",
-                providerCount: count
+                providerCount: count,
+                details: details
             };
         }
 
+        var order = [];
         if (wanted !== "max" && enabledIds.indexOf(wanted) !== -1) {
             order.push(wanted);
         }
@@ -143,32 +170,39 @@ PlasmoidItem {
             var groups = res.groups || [];
             var candidates = [];
             for (var g = 0; g < groups.length; ++g) {
+                var gName = groups[g].name || "";
                 var ms = groups[g].meters || [];
                 for (var m = 0; m < ms.length; ++m) {
                     if (metric === "max" || ms[m].window === metric) {
-                        candidates.push(ms[m]);
+                        candidates.push({ meter: ms[m], groupName: gName });
                     }
                 }
             }
             if (candidates.length === 0 && metric !== "max") {
                 // La ventana pedida no existe para este proveedor: usar la más consumida.
                 for (var g2 = 0; g2 < groups.length; ++g2) {
+                    var gName2 = groups[g2].name || "";
                     var ms2 = groups[g2].meters || [];
                     for (var m2 = 0; m2 < ms2.length; ++m2) {
-                        candidates.push(ms2[m2]);
+                        candidates.push({ meter: ms2[m2], groupName: gName2 });
                     }
                 }
             }
             for (var c = 0; c < candidates.length; ++c) {
-                var cand = candidates[c];
+                var cand = candidates[c].meter;
                 if (!best || cand.percent > best.percent) {
                     best = {
+                        mode: wanted === "max" ? "max" : "provider",
                         providerId: id,
                         providerTitle: res.title || id,
                         percent: cand.percent,
                         limited: !!cand.limited || cand.percent >= 100,
                         window: cand.window,
-                        key: cand.key
+                        key: cand.key,
+                        shortLabel: cand.shortLabel || "",
+                        label: cand.label || "",
+                        resetsAt: cand.resetsAt || 0,
+                        historyKey: HistoryUtils.meterKey(id, candidates[c].groupName, cand.key || "")
                     };
                 }
             }
@@ -187,15 +221,24 @@ PlasmoidItem {
 
     toolTipMainText: i18n("Cuotas de IA")
     toolTipSubText: {
-        var lines = [];
+        var compactLines = root.compactTooltipLines();
+        var providerLines = [];
         if (Plasmoid.configuration.enableOpencode) {
-            lines = lines.concat(root.providerTooltipLines("opencode", i18n("OpenCode")));
+            providerLines = providerLines.concat(root.providerTooltipLines("opencode", i18n("OpenCode")));
         }
         if (Plasmoid.configuration.enableClaude) {
-            lines = lines.concat(root.providerTooltipLines("claude", i18n("Claude")));
+            providerLines = providerLines.concat(root.providerTooltipLines("claude", i18n("Claude")));
         }
         if (Plasmoid.configuration.enableAntigravity) {
-            lines = lines.concat(root.providerTooltipLines("antigravity", i18n("Antigravity")));
+            providerLines = providerLines.concat(root.providerTooltipLines("antigravity", i18n("Antigravity")));
+        }
+        var lines = [];
+        if (compactLines.length > 0 && providerLines.length > 0) {
+            lines = compactLines.concat([""]).concat(providerLines);
+        } else if (providerLines.length > 0) {
+            lines = providerLines;
+        } else {
+            lines = compactLines;
         }
         if (lines.length === 0) {
             if (root.anyLoading) {
@@ -223,6 +266,7 @@ PlasmoidItem {
         enableAntigravity: Plasmoid.configuration.enableAntigravity
         loadingAll: root.anyLoading
         nowMs: root.nowMs
+        historySeries: root.historySeries
         onRefreshRequested: root.fetchAll()
     }
 
@@ -252,6 +296,22 @@ PlasmoidItem {
         onTriggered: root.checkTimeouts()
     }
 
+    Timer {
+        id: historyReloadTimer
+        interval: 1500
+        running: false
+        repeat: false
+        onTriggered: root.loadHistory()
+    }
+
+    Notification {
+        id: quotaNotification
+        componentName: "plasma_applet_org.mortasoft.opencodequota"
+        eventId: "quotaThreshold"
+        iconName: "speedometer"
+        autoDelete: false
+    }
+
     P5Support.DataSource {
         id: executable
         engine: "executable"
@@ -267,12 +327,39 @@ PlasmoidItem {
         }
     }
 
+    P5Support.DataSource {
+        id: historyExec
+        engine: "executable"
+        connectedSources: []
+
+        onNewData: function(source, data) {
+            historyExec.disconnectSource(source);
+            root.historyLoading = false;
+            var text = String(data["stdout"] || "").trim();
+            if (text !== "") {
+                try {
+                    var parsed = JSON.parse(text);
+                    if (parsed && parsed.ok && parsed.series && typeof parsed.series === "object") {
+                        root.historySeries = parsed.series;
+                    }
+                } catch (e) {
+                    // El historial es opcional; si falla se mantiene el anterior.
+                }
+            }
+            if (root.historyReloadPending) {
+                root.historyReloadPending = false;
+                root.loadHistory();
+            }
+        }
+    }
+
     function shellQuote(value) {
         return "'" + String(value).replace(/'/g, "'\\''") + "'";
     }
 
-    function helperPath() {
-        var url = Qt.resolvedUrl("../scripts/quotas.py").toString();
+    function helperPath(fileName) {
+        var name = fileName || "quotas.py";
+        var url = Qt.resolvedUrl("../scripts/" + name).toString();
         if (url.indexOf("file://") === 0) {
             return decodeURIComponent(url.substring(7));
         }
@@ -280,6 +367,223 @@ PlasmoidItem {
             return decodeURIComponent(url.substring(5));
         }
         return decodeURIComponent(url);
+    }
+
+    function loadHistory() {
+        if (root.historyLoading) {
+            root.historyReloadPending = true;
+            return;
+        }
+        root.historyLoading = true;
+        var script = root.shellQuote(root.helperPath("quota_history.py"));
+        historyExec.connectSource("timeout 20s python3 " + script + " read");
+    }
+
+    function historyPoints(seriesKey, range) {
+        if (!root.historySeries || !seriesKey) {
+            return [];
+        }
+        var entry = root.historySeries[seriesKey];
+        if (!entry) {
+            return [];
+        }
+        var points = entry[range || "24h"];
+        return points ? points : [];
+    }
+
+    function formatDuration(ms) {
+        if (ms <= 0) {
+            return i18n("ahora");
+        }
+        var mins = Math.ceil(ms / 60000);
+        if (mins < 60) {
+            return i18n("%1 min", mins);
+        }
+        var hours = Math.floor(mins / 60);
+        var remMins = mins % 60;
+        if (hours < 24) {
+            return remMins > 0 ? i18n("%1 h %2 min", hours, remMins) : i18n("%1 h", hours);
+        }
+        var days = Math.floor(hours / 24);
+        var remHours = hours % 24;
+        return remHours > 0 ? i18n("%1 d %2 h", days, remHours) : i18n("%1 d", days);
+    }
+
+    function historyEtaText(seriesKey, percent, resetsAt) {
+        var points = root.historyPoints(seriesKey, "24h");
+        var eta = HistoryUtils.estimateEta(points, percent, resetsAt, root.nowMs);
+        if (!eta) {
+            return "";
+        }
+        if (eta.etaMs <= 0) {
+            return i18n("Ritmo: +%1%/h · límite alcanzado", eta.rate.toFixed(1));
+        }
+        if (!eta.beforeReset) {
+            return i18n("Ritmo: +%1%/h · no alcanzará el límite antes del reinicio", eta.rate.toFixed(1));
+        }
+        return i18n("Ritmo: +%1%/h · límite en ~%2", eta.rate.toFixed(1), root.formatDuration(eta.etaMs));
+    }
+
+    function compactTooltipLines() {
+        var sel = root.compactSelection;
+        if (!sel) {
+            return [];
+        }
+        var lines = [];
+        var meterRef = {
+            window: sel.window,
+            shortLabel: sel.shortLabel || "",
+            label: sel.label || ""
+        };
+        if (sel.mode === "average") {
+            var parts = [];
+            var details = sel.details || [];
+            for (var i = 0; i < details.length; ++i) {
+                parts.push(details[i].providerTitle + " " + Math.round(details[i].percent) + "%");
+            }
+            var line = i18n("Global (promedio): %1%", Math.round(sel.percent));
+            if (parts.length > 0) {
+                line += " · " + parts.join(" · ");
+            }
+            lines.push(line);
+        } else if (sel.mode === "max") {
+            lines.push(i18n("Global (máx.): %1%", Math.round(sel.percent))
+                + " · " + sel.providerTitle + " · " + root.windowShortLabel(meterRef));
+        } else {
+            lines.push(i18n("Panel: %1%", Math.round(sel.percent))
+                + " · " + sel.providerTitle + " · " + root.windowShortLabel(meterRef));
+        }
+        if (sel.historyKey) {
+            var eta = root.historyEtaText(sel.historyKey, sel.percent, sel.resetsAt || 0);
+            if (eta.length > 0) {
+                lines.push(eta);
+            }
+        }
+        return lines;
+    }
+
+    function notificationsAllowed(id) {
+        if (!Plasmoid.configuration.notificationsEnabled) {
+            return false;
+        }
+        if (id === "opencode") {
+            return Plasmoid.configuration.notifyOpencode !== false;
+        }
+        if (id === "claude") {
+            return Plasmoid.configuration.notifyClaude !== false;
+        }
+        if (id === "antigravity") {
+            return Plasmoid.configuration.notifyAntigravity !== false;
+        }
+        return false;
+    }
+
+    function notificationThreshold() {
+        var value = Number(Plasmoid.configuration.notifyThreshold);
+        if (!isFinite(value) || value <= 0) {
+            value = 80;
+        }
+        return Math.max(1, Math.min(100, Math.round(value)));
+    }
+
+    function checkMeterNotification(map, key, label, percent, limited, resetsAt, threshold, triggered) {
+        var value = Number(percent) || 0;
+        var isLimit = !!limited || value >= 100;
+        var level = isLimit ? 100 : (value >= threshold ? threshold : 0);
+        var entry = map[key];
+        if (entry) {
+            var resetChanged = resetsAt > 0 && entry.resetsAt > 0
+                && Math.abs(resetsAt - entry.resetsAt) > 1000;
+            if (value < threshold || resetChanged) {
+                delete map[key];
+                entry = null;
+            }
+        }
+        if (level <= 0) {
+            return;
+        }
+        var text = isLimit
+            ? i18n("%1: %2% (límite alcanzado)", label, Math.round(value))
+            : i18n("%1: %2%", label, Math.round(value));
+        if (!entry) {
+            map[key] = { level: level, resetsAt: resetsAt || 0 };
+            triggered.push({ limited: isLimit, text: text });
+        } else if (level > entry.level) {
+            entry.level = level;
+            if (resetsAt > 0) {
+                entry.resetsAt = resetsAt;
+            }
+            triggered.push({ limited: isLimit, text: text });
+        } else if (entry.resetsAt <= 0 && resetsAt > 0) {
+            entry.resetsAt = resetsAt;
+        }
+    }
+
+    function evaluateNotifications(id, res) {
+        if (!res || !res.ok || !root.notificationsAllowed(id)) {
+            return;
+        }
+        var threshold = root.notificationThreshold();
+        var map = root.notifiedMeters || {};
+        var triggered = [];
+        var currentKeys = {};
+        var providerTitle = res.title || id;
+
+        var groups = res.groups || [];
+        for (var g = 0; g < groups.length; ++g) {
+            var groupName = groups[g].name || "";
+            var meters = groups[g].meters || [];
+            for (var m = 0; m < meters.length; ++m) {
+                var meter = meters[m];
+                var key = "notify:" + id + ":" + groupName + ":" + (meter.key || "");
+                currentKeys[key] = true;
+                var label = root.windowShortLabel(meter);
+                if (groupName.length > 0) {
+                    label = root.shortGroupLabel(groupName) + " · " + label;
+                }
+                root.checkMeterNotification(
+                    map, key, label, meter.percent, meter.limited,
+                    meter.resetsAt || 0, threshold, triggered);
+            }
+        }
+
+        var budgets = res.budgets || [];
+        for (var b = 0; b < budgets.length; ++b) {
+            var budget = budgets[b];
+            var budgetKey = "notify:" + id + ":budget:" + (budget.key || "");
+            currentKeys[budgetKey] = true;
+            var budgetLabel = budget.index > 1
+                ? i18n("Presupuesto de Console #%1", budget.index)
+                : i18n("Presupuesto de Console");
+            root.checkMeterNotification(
+                map, budgetKey, budgetLabel, budget.percent, budget.limited,
+                budget.resetsAt || 0, threshold, triggered);
+        }
+
+        var prefix = "notify:" + id + ":";
+        for (var existing in map) {
+            if (existing.indexOf(prefix) === 0 && !currentKeys[existing]) {
+                delete map[existing];
+            }
+        }
+        root.notifiedMeters = map;
+
+        if (triggered.length === 0) {
+            return;
+        }
+        var lines = [];
+        var anyLimit = false;
+        for (var t = 0; t < triggered.length; ++t) {
+            if (triggered[t].limited) {
+                anyLimit = true;
+            }
+            lines.push(triggered[t].text);
+        }
+        quotaNotification.title = anyLimit
+            ? i18n("Límite de cuota alcanzado: %1", providerTitle)
+            : i18n("Cuota alta: %1", providerTitle);
+        quotaNotification.text = lines.join("\n");
+        quotaNotification.sendEvent();
     }
 
     function isEnabled(id) {
@@ -296,7 +600,7 @@ PlasmoidItem {
     }
 
     function providerCommand(id) {
-        var script = root.shellQuote(root.helperPath());
+        var script = root.shellQuote(root.helperPath("quotas.py"));
         if (id === "opencode") {
             var bin = (Plasmoid.configuration.opencodeBin || "opencode").trim() || "opencode";
             return "timeout 30s python3 " + script + " opencode --bin " + root.shellQuote(bin);
@@ -411,6 +715,8 @@ PlasmoidItem {
                     error: parsed.error ? String(parsed.error) : "",
                     updated: Date.now()
                 });
+                root.evaluateNotifications(id, parsed);
+                historyReloadTimer.restart();
             } else {
                 root.patchProvider(id, {
                     loading: false,
@@ -531,6 +837,8 @@ PlasmoidItem {
             }
             Plasmoid.configuration.compactSelectionVersion = 1;
         }
+
+        root.loadHistory();
 
         Plasmoid.configuration.valueChanged.connect(function(key, value) {
             if (key === "enableOpencode") {

@@ -18,6 +18,11 @@ KCM.SimpleKCM {
     property alias cfg_enableClaude: enableClaudeCheck.checked
     property alias cfg_enableAntigravity: enableAntigravityCheck.checked
     property alias cfg_showCompactText: showTextCheck.checked
+    property alias cfg_notificationsEnabled: notifyEnabledCheck.checked
+    property alias cfg_notifyThreshold: notifyThresholdSpin.value
+    property alias cfg_notifyOpencode: notifyOpencodeCheck.checked
+    property alias cfg_notifyClaude: notifyClaudeCheck.checked
+    property alias cfg_notifyAntigravity: notifyAntigravityCheck.checked
     property alias cfg_opencodeBin: opencodeBinField.text
     property alias cfg_claudeCredentials: claudeCredentialsField.text
     property alias cfg_antigravityBin: antigravityBinField.text
@@ -116,6 +121,41 @@ KCM.SimpleKCM {
             to: 3600
             stepSize: 15
             editable: true
+        }
+
+        QQC.CheckBox {
+            id: notifyEnabledCheck
+            Kirigami.FormData.label: i18n("Notificaciones:")
+            text: i18n("Avisar al superar el umbral")
+        }
+
+        QQC.SpinBox {
+            id: notifyThresholdSpin
+            Kirigami.FormData.label: i18n("Umbral de aviso (%):")
+
+            from: 1
+            to: 100
+            stepSize: 5
+            editable: true
+            enabled: notifyEnabledCheck.checked
+        }
+
+        QQC.CheckBox {
+            id: notifyOpencodeCheck
+            text: i18n("Avisar de OpenCode Go")
+            enabled: notifyEnabledCheck.checked
+        }
+
+        QQC.CheckBox {
+            id: notifyClaudeCheck
+            text: i18n("Avisar de Claude Code")
+            enabled: notifyEnabledCheck.checked
+        }
+
+        QQC.CheckBox {
+            id: notifyAntigravityCheck
+            text: i18n("Avisar de Antigravity")
+            enabled: notifyEnabledCheck.checked
         }
 
         QQC.TextField {

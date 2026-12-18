@@ -9,6 +9,8 @@ import QtQuick.Layouts
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.kirigami as Kirigami
 
+import "historyUtils.js" as HistoryUtils
+
 ColumnLayout {
     id: row
 
@@ -18,9 +20,25 @@ ColumnLayout {
     property string resetText: ""
     property string valueText: ""
     property string extraText: ""
+    property var history24: []
+    property var history7d: []
+    property string historyRange: "24h"
+    property double resetsAt: 0
+    property double nowMs: Date.now()
 
     readonly property real clampedPercent: Math.max(0, Math.min(100, percent))
     readonly property int remaining: Math.max(0, Math.round(100 - clampedPercent))
+    readonly property var sparkPoints: historyRange === "7d" ? history7d : history24
+    readonly property var eta: HistoryUtils.estimateEta(history24, percent, resetsAt, nowMs)
+    readonly property string etaText: {
+        if (row.limited || row.percent >= 100 || !row.eta) {
+            return "";
+        }
+        if (!row.eta.beforeReset) {
+            return i18n("No alcanzará el límite antes del reinicio");
+        }
+        return i18n("Al ritmo actual, límite en ~%1", row.formatDuration(row.eta.etaMs));
+    }
     readonly property color barColor: {
         if (limited || clampedPercent >= 100 || clampedPercent >= 85) {
             return Kirigami.Theme.negativeTextColor;
@@ -40,7 +58,28 @@ ColumnLayout {
         if (resetText.length > 0) {
             parts.push(resetText);
         }
+        if (row.etaText.length > 0) {
+            parts.push(row.etaText);
+        }
         return parts.join("  ·  ");
+    }
+
+    function formatDuration(ms) {
+        if (ms <= 0) {
+            return i18n("ahora");
+        }
+        var mins = Math.ceil(ms / 60000);
+        if (mins < 60) {
+            return i18n("%1 min", mins);
+        }
+        var hours = Math.floor(mins / 60);
+        var remMins = mins % 60;
+        if (hours < 24) {
+            return remMins > 0 ? i18n("%1 h %2 min", hours, remMins) : i18n("%1 h", hours);
+        }
+        var days = Math.floor(hours / 24);
+        var remHours = hours % 24;
+        return remHours > 0 ? i18n("%1 d %2 h", days, remHours) : i18n("%1 d", days);
     }
 
     spacing: Math.max(2, Math.round(Kirigami.Units.smallSpacing / 2))
@@ -54,6 +93,17 @@ ColumnLayout {
             text: row.label
             font.bold: true
             elide: Text.ElideRight
+        }
+
+        Sparkline {
+            visible: row.sparkPoints && row.sparkPoints.length >= 2
+            Layout.preferredWidth: Math.round(Kirigami.Units.gridUnit * 3)
+            Layout.preferredHeight: Math.round(Kirigami.Units.gridUnit * 1.1)
+            points: row.sparkPoints
+            lineColor: row.barColor
+            spanMs: row.historyRange === "7d"
+                ? 7 * 24 * 60 * 60 * 1000
+                : 24 * 60 * 60 * 1000
         }
 
         PlasmaComponents3.Label {

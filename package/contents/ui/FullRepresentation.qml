@@ -20,6 +20,8 @@ Item {
     property bool enableAntigravity: true
     property bool loadingAll: false
     property double nowMs: Date.now()
+    property var historySeries: null
+    property string historyRange: "24h"
 
     signal refreshRequested()
 
@@ -90,6 +92,21 @@ Item {
             }
 
             PlasmaComponents3.ToolButton {
+                Layout.alignment: Qt.AlignTop
+                display: QQC.AbstractButton.TextBesideIcon
+                icon.name: "view-history"
+                text: full.historyRange === "7d" ? i18n("7 días") : i18n("24 h")
+                hoverEnabled: true
+                onClicked: full.historyRange = full.historyRange === "7d" ? "24h" : "7d"
+
+                QQC.ToolTip {
+                    text: i18n("Rango del historial (clic para cambiar)")
+                    visible: parent.hovered
+                    delay: 400
+                }
+            }
+
+            PlasmaComponents3.ToolButton {
                 id: refreshButton
                 Layout.alignment: Qt.AlignTop
                 icon.name: "view-refresh"
@@ -124,6 +141,8 @@ Item {
             iconSource: "speedometer"
             providerState: full.opencodeState
             nowMs: full.nowMs
+            historySeries: full.historySeries
+            historyRange: full.historyRange
         }
 
         Rectangle {
@@ -144,6 +163,8 @@ Item {
             iconSource: "utilities-terminal"
             providerState: full.claudeState
             nowMs: full.nowMs
+            historySeries: full.historySeries
+            historyRange: full.historyRange
         }
 
         Rectangle {
@@ -164,6 +185,8 @@ Item {
             iconSource: "antigravity"
             providerState: full.antigravityState
             nowMs: full.nowMs
+            historySeries: full.historySeries
+            historyRange: full.historyRange
         }
     }
 }

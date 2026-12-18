@@ -16,8 +16,9 @@ las cuotas de:
   elegida (por defecto: la cuota más consumida entre todos los proveedores
   activos) y el porcentaje al lado. El color cambia según el consumo: verde,
   ámbar o rojo.
-- El tooltip del panel resume el estado de todos los proveedores activos
-  (OpenCode, Claude y Antigravity).
+- El tooltip del panel resume el estado de todos los proveedores activos y
+  detalla la métrica global elegida: proveedor/ventana del máximo o porcentajes
+  incluidos en el promedio, además del ritmo estimado de consumo.
 - Al hacer clic se abre el detalle con una sección por proveedor:
   - **OpenCode Go**: límite de 5 horas, semanal y mensual; presupuestos de
     Console; botón **Abrir consola**.
@@ -28,6 +29,12 @@ las cuotas de:
   - Cada ventana muestra porcentaje usado, porcentaje disponible, barra de
     progreso y cuenta atrás con fecha y hora del próximo reinicio.
 - Actualización automática configurable (60 s por defecto) y botón de refresco.
+- Notificaciones configurables al superar un umbral (80 % por defecto), con
+  opción de activarlas o silenciarlas por proveedor y un segundo aviso al
+  alcanzar el 100 %. No repiten aviso hasta que la ventana se reinicia.
+- Historial local por cuota: sparkline de las últimas 24 h o 7 días en cada
+  ventana y estimación del ritmo de consumo («límite en ~3 h» o aviso de que
+  no se alcanzará antes del reinicio).
 - Los errores de un proveedor no afectan a los demás.
 - Si se alcanza algún límite, el widget pasa a estado «requiere atención».
 - No guarda claves ni modifica credenciales: solo lee las sesiones existentes.
@@ -81,6 +88,9 @@ muestre el menú):
 | Métrica en el panel | `Mensual`, `Semanal`, `Ventana de 5 horas` o `La más consumida del proveedor` | La más consumida del proveedor |
 | Mostrar el porcentaje junto al indicador | Texto junto al anillo del panel | Activado |
 | Actualizar cada (segundos) | Intervalo de consulta (mínimo 15 s) | 60 |
+| Notificaciones | Avisar al superar el umbral de consumo | Activado |
+| Umbral de aviso (%) | Porcentaje que dispara la notificación | 80 |
+| Avisar de OpenCode Go / Claude Code / Antigravity | Silenciar notificaciones por proveedor | Activado |
 | Ejecutable de opencode | Nombre o ruta del binario | `opencode` |
 | Credenciales de Claude Code | Archivo de credenciales OAuth | `~/.claude/.credentials.json` |
 | Ejecutable agy de Antigravity | Ruta de `agy`; vacío = detección automática | *(vacío)* |
@@ -135,6 +145,15 @@ Fuentes por proveedor:
 Los errores esperados se devuelven como `{"ok": false, "error": "..."}` y se
 muestran en la sección del proveedor correspondiente.
 
+### Historial local
+
+Tras cada consulta correcta se guarda una muestra cada 5 minutos (inmediata si
+la cuota baja por un reinicio) en
+`~/.local/state/aimeter/history-<proveedor>.json` (o bajo
+`$XDG_STATE_HOME/aimeter`). Se conservan 7 días como máximo. En el desplegable
+puedes alternar la sparkline entre 24 h y 7 días; el ritmo de consumo se estima
+con las muestras recientes y el reinicio conocido de cada ventana.
+
 ## Estructura del proyecto
 
 ```text
@@ -149,13 +168,16 @@ aimeter/
         │   ├── config.qml
         │   └── main.xml
         ├── scripts/
-        │   └── quotas.py            # consulta OpenCode, Claude y Antigravity
+        │   ├── quotas.py            # consulta OpenCode, Claude y Antigravity
+        │   └── quota_history.py     # historial local por proveedor
         └── ui/
             ├── CompactRepresentation.qml
             ├── FullRepresentation.qml
             ├── ProviderSection.qml
             ├── MeterRow.qml
             ├── RingGauge.qml
+            ├── Sparkline.qml        # mini-gráfica del historial
+            ├── historyUtils.js      # claves y estimación de ritmo
             ├── main.qml
             └── config/
                 └── GeneralConfig.qml

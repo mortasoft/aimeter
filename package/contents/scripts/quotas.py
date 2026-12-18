@@ -25,6 +25,11 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
+try:
+    import quota_history
+except Exception:  # el historial es opcional; nunca debe romper la consulta
+    quota_history = None
+
 FETCH_TIMEOUT = 20
 CLAUDE_USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
 CLAUDE_WEB_USAGE_URL = "https://claude.ai/settings/usage"
@@ -641,6 +646,12 @@ def main() -> int:
             result = fetch_antigravity(args.bin)
     except Exception as exc:  # nunca dejar al widget sin JSON
         result = fail(args.provider, titles.get(args.provider, args.provider), f"Error interno: {shorten(exc)}")
+
+    if result.get("ok") and quota_history is not None:
+        try:
+            quota_history.record_result(result)
+        except Exception:
+            pass
 
     json.dump(result, sys.stdout, ensure_ascii=False)
     sys.stdout.write("\n")

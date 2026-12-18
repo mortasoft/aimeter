@@ -37,6 +37,26 @@
             <label>Mostrar el porcentaje junto al indicador del panel</label>
             <default>true</default>
         </entry>
+        <entry name="notificationsEnabled" type="Bool">
+            <label>Avisar cuando una cuota supere el umbral</label>
+            <default>true</default>
+        </entry>
+        <entry name="notifyThreshold" type="Int">
+            <label>Umbral de aviso de cuota (%)</label>
+            <default>80</default>
+        </entry>
+        <entry name="notifyOpencode" type="Bool">
+            <label>Avisar de las cuotas de OpenCode Go</label>
+            <default>true</default>
+        </entry>
+        <entry name="notifyClaude" type="Bool">
+            <label>Avisar de las cuotas de Claude Code</label>
+            <default>true</default>
+        </entry>
+        <entry name="notifyAntigravity" type="Bool">
+            <label>Avisar de las cuotas de Antigravity</label>
+            <default>true</default>
+        </entry>
         <entry name="opencodeBin" type="String">
             <label>Nombre o ruta del ejecutable de opencode</label>
             <default>opencode</default>

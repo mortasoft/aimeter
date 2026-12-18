@@ -9,6 +9,8 @@ import QtQuick.Layouts
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.kirigami as Kirigami
 
+import "historyUtils.js" as HistoryUtils
+
 ColumnLayout {
     id: section
 
@@ -17,6 +19,8 @@ ColumnLayout {
     property string iconSource: "speedometer"
     property var providerState: null
     property double nowMs: Date.now()
+    property var historySeries: null
+    property string historyRange: "24h"
 
     readonly property var result: providerState && providerState.result ? providerState.result : null
     readonly property bool loading: providerState ? !!providerState.loading : false
@@ -114,6 +118,26 @@ ColumnLayout {
         return Qt.formatTime(new Date(ms), "HH:mm:ss");
     }
 
+    function historyFor(key, range) {
+        if (!section.historySeries || !key) {
+            return [];
+        }
+        var entry = section.historySeries[key];
+        if (!entry) {
+            return [];
+        }
+        var points = entry[range];
+        return points ? points : [];
+    }
+
+    function meterHistory(meter, groupName, range) {
+        return historyFor(HistoryUtils.meterKey(section.providerId, groupName, meter.key || ""), range);
+    }
+
+    function budgetHistory(budget, range) {
+        return historyFor(HistoryUtils.budgetKey(section.providerId, budget.key || ""), range);
+    }
+
     function usageButtonText() {
         return providerId === "opencode" ? i18n("Abrir consola") : i18n("Ver uso");
     }
@@ -207,6 +231,11 @@ ColumnLayout {
                     label: section.meterLabel(modelData)
                     percent: modelData.percent
                     limited: modelData.limited
+                    resetsAt: modelData.resetsAt || 0
+                    nowMs: section.nowMs
+                    historyRange: section.historyRange
+                    history24: section.meterHistory(modelData, groupColumn.groupName, "24h")
+                    history7d: section.meterHistory(modelData, groupColumn.groupName, "7d")
                     resetText: modelData.resetsAt > 0
                         ? i18n("Se reinicia en %1 (%2)", section.formatReset(modelData.resetsAt), section.formatDateTime(modelData.resetsAt))
                         : ""
@@ -242,6 +271,11 @@ ColumnLayout {
                 : i18n("Presupuesto de Console")
             percent: modelData.percent
             limited: modelData.limited
+            resetsAt: modelData.resetsAt || 0
+            nowMs: section.nowMs
+            historyRange: section.historyRange
+            history24: section.budgetHistory(modelData, "24h")
+            history7d: section.budgetHistory(modelData, "7d")
             valueText: "$" + modelData.spent.toFixed(2) + " / $" + modelData.limit.toFixed(2)
             extraText: modelData.limited || modelData.percent >= 100
                 ? i18n("Límite alcanzado")
