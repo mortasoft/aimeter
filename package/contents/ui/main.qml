@@ -27,6 +27,9 @@ PlasmoidItem {
     property var historySeries: ({})
     property bool historyLoading: false
     property bool historyReloadPending: false
+    property var tokenStats: null
+    property bool tokenStatsLoading: false
+    property string tokenStatsError: ""
     property var notifiedMeters: ({})
 
     readonly property bool anyLoading: state.opencode.loading || state.claude.loading || state.antigravity.loading
@@ -213,6 +216,28 @@ PlasmoidItem {
         return best;
     }
 
+    readonly property real compactTimePercent: {
+        if (!Plasmoid.configuration.showTimeIndicator || !root.compactSelection) {
+            return -1;
+        }
+        var sel = root.compactSelection;
+        if (sel.mode === "average") {
+            var details = sel.details || [];
+            var total = 0;
+            var count = 0;
+            for (var i = 0; i < details.length; ++i) {
+                var tpAvg = HistoryUtils.timeProgress(details[i].window, details[i].resetsAt || 0, root.nowMs);
+                if (tpAvg) {
+                    total += tpAvg.percent;
+                    count += 1;
+                }
+            }
+            return count > 0 ? total / count : -1;
+        }
+        var tp = HistoryUtils.timeProgress(sel.window, sel.resetsAt || 0, root.nowMs);
+        return tp ? tp.percent : -1;
+    }
+
     preferredRepresentation: Plasmoid.formFactor === PlasmaCore.Types.Planar ? fullRepresentation : null
 
     Plasmoid.icon: "speedometer"
@@ -251,6 +276,7 @@ PlasmoidItem {
 
     compactRepresentation: CompactRepresentation {
         percent: root.compactSelection ? root.compactSelection.percent : 0
+        timePercent: root.compactTimePercent
         limited: root.compactSelection ? root.compactSelection.limited : false
         hasData: root.compactSelection !== null
         hasError: root.anyError
@@ -267,7 +293,13 @@ PlasmoidItem {
         loadingAll: root.anyLoading
         nowMs: root.nowMs
         historySeries: root.historySeries
+        showTimeIndicator: Plasmoid.configuration.showTimeIndicator
+        showTokenStats: Plasmoid.configuration.showTokenStats
+        tokenStats: root.tokenStats
+        tokenStatsLoading: root.tokenStatsLoading
+        tokenStatsError: root.tokenStatsError
         onRefreshRequested: root.fetchAll()
+        onTokenStatsRequested: root.loadTokenStats()
     }
 
     Timer {
@@ -353,6 +385,35 @@ PlasmoidItem {
         }
     }
 
+    P5Support.DataSource {
+        id: tokenStatsExec
+        engine: "executable"
+        connectedSources: []
+
+        onNewData: function(source, data) {
+            tokenStatsExec.disconnectSource(source);
+            root.tokenStatsLoading = false;
+            var text = String(data["stdout"] || "").trim();
+            if (text === "") {
+                root.tokenStatsError = i18n("No se pudieron cargar las estadísticas de tokens.");
+                return;
+            }
+            try {
+                var parsed = JSON.parse(text);
+                if (parsed && parsed.ok) {
+                    root.tokenStats = parsed;
+                    root.tokenStatsError = "";
+                } else {
+                    root.tokenStatsError = parsed && parsed.error
+                        ? String(parsed.error)
+                        : i18n("No se pudieron cargar las estadísticas de tokens.");
+                }
+            } catch (e) {
+                root.tokenStatsError = i18n("Respuesta no válida de estadísticas de tokens.");
+            }
+        }
+    }
+
     function shellQuote(value) {
         return "'" + String(value).replace(/'/g, "'\\''") + "'";
     }
@@ -377,6 +438,15 @@ PlasmoidItem {
         root.historyLoading = true;
         var script = root.shellQuote(root.helperPath("quota_history.py"));
         historyExec.connectSource("timeout 20s python3 " + script + " read");
+    }
+
+    function loadTokenStats() {
+        if (!Plasmoid.configuration.showTokenStats || root.tokenStatsLoading) {
+            return;
+        }
+        root.tokenStatsLoading = true;
+        var script = root.shellQuote(root.helperPath("token_stats.py"));
+        tokenStatsExec.connectSource("timeout 20s python3 " + script);
     }
 
     function historyPoints(seriesKey, range) {
@@ -667,6 +737,7 @@ PlasmoidItem {
         root.fetchProvider("opencode");
         root.fetchProvider("claude");
         root.fetchProvider("antigravity");
+        root.loadTokenStats();
     }
 
     function checkTimeouts() {
@@ -839,6 +910,7 @@ PlasmoidItem {
         }
 
         root.loadHistory();
+        root.loadTokenStats();
 
         Plasmoid.configuration.valueChanged.connect(function(key, value) {
             if (key === "enableOpencode") {

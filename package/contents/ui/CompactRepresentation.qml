@@ -15,6 +15,7 @@ Item {
     id: compact
 
     property real percent: 0
+    property real timePercent: -1
     property bool limited: false
     property bool hasData: false
     property bool hasError: false
@@ -69,6 +70,8 @@ Item {
             Layout.preferredWidth: compact.gaugeSize
             Layout.preferredHeight: compact.gaugeSize
             value: compact.percent
+            markerValue: compact.timePercent
+            markerColor: Kirigami.Theme.textColor
             color: compact.accentColor
             trackColor: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.22)
         }

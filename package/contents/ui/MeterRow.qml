@@ -5,6 +5,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as QQC
 
 import org.kde.plasma.components as PlasmaComponents3
 import org.kde.kirigami as Kirigami
@@ -23,11 +24,35 @@ ColumnLayout {
     property var history24: []
     property var history7d: []
     property string historyRange: "24h"
+    property string window: ""
+    property bool showTimeIndicator: true
     property double resetsAt: 0
     property double nowMs: Date.now()
 
     readonly property real clampedPercent: Math.max(0, Math.min(100, percent))
     readonly property int remaining: Math.max(0, Math.round(100 - clampedPercent))
+    readonly property var timeInfo: showTimeIndicator ? HistoryUtils.timeProgress(window, resetsAt, nowMs) : null
+    readonly property bool hasTimeIndicator: timeInfo !== null
+    readonly property real timePercent: hasTimeIndicator ? timeInfo.percent : -1
+    readonly property string timeTooltipText: {
+        if (!row.hasTimeIndicator) {
+            return "";
+        }
+        var timePct = Math.round(row.timePercent);
+        var usagePct = Math.round(row.clampedPercent);
+        var delta = usagePct - timePct;
+        var paceStr = delta > 0
+            ? i18n("+%1% sobre ritmo", delta)
+            : (delta < 0 ? i18n("%1% bajo ritmo", delta) : i18n("en ritmo"));
+        return i18n(
+            "Tiempo transcurrido: %1% (%2 / %3) · Uso: %4% (%5)",
+            timePct,
+            row.formatElapsed(row.timeInfo.elapsedMs),
+            row.formatDuration(row.timeInfo.durationMs),
+            usagePct,
+            paceStr
+        );
+    }
     readonly property var sparkPoints: historyRange === "7d" ? history7d : history24
     readonly property var eta: HistoryUtils.estimateEta(history24, percent, resetsAt, nowMs)
     readonly property string etaText: {
@@ -62,6 +87,16 @@ ColumnLayout {
             parts.push(row.etaText);
         }
         return parts.join("  ·  ");
+    }
+
+    function formatElapsed(ms) {
+        if (ms <= 0) {
+            return i18n("0 min");
+        }
+        if (ms < 60000) {
+            return i18n("<1 min");
+        }
+        return row.formatDuration(ms);
     }
 
     function formatDuration(ms) {
@@ -121,25 +156,72 @@ ColumnLayout {
         }
     }
 
-    Rectangle {
+    Item {
         Layout.fillWidth: true
-        implicitHeight: Math.max(6, Math.round(Kirigami.Units.gridUnit * 0.4))
-        radius: height / 2
-        color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.14)
+        implicitHeight: track.implicitHeight + 6
 
         Rectangle {
+            id: track
             anchors.left: parent.left
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
-            width: parent.width * (row.clampedPercent / 100)
-            radius: parent.radius
-            color: row.barColor
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            implicitHeight: Math.max(6, Math.round(Kirigami.Units.gridUnit * 0.4))
+            radius: height / 2
+            color: Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.14)
 
-            Behavior on width {
+            Rectangle {
+                anchors.left: parent.left
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: parent.width * (row.clampedPercent / 100)
+                radius: parent.radius
+                color: row.barColor
+
+                Behavior on width {
+                    NumberAnimation {
+                        duration: 250
+                        easing.type: Easing.OutCubic
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            visible: row.hasTimeIndicator
+            width: 4
+            height: track.height + 6
+            radius: 1.5
+            anchors.verticalCenter: track.verticalCenter
+            x: Math.max(0, Math.min(parent.width - width, parent.width * (row.timePercent / 100) - width / 2))
+            color: Qt.rgba(Kirigami.Theme.backgroundColor.r, Kirigami.Theme.backgroundColor.g, Kirigami.Theme.backgroundColor.b, 0.75)
+
+            Behavior on x {
                 NumberAnimation {
                     duration: 250
                     easing.type: Easing.OutCubic
                 }
+            }
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: 2
+                height: parent.height - 2
+                radius: 1
+                color: Kirigami.Theme.textColor
+                opacity: 0.95
+            }
+        }
+
+        MouseArea {
+            id: barHover
+            anchors.fill: parent
+            hoverEnabled: true
+            acceptedButtons: Qt.NoButton
+
+            QQC.ToolTip {
+                text: row.timeTooltipText
+                visible: barHover.containsMouse && row.hasTimeIndicator && row.timeTooltipText.length > 0
+                delay: 250
             }
         }
     }

@@ -37,6 +37,14 @@
             <label>Mostrar el porcentaje junto al indicador del panel</label>
             <default>true</default>
         </entry>
+        <entry name="showTimeIndicator" type="Bool">
+            <label>Mostrar indicador de progreso del tiempo en las barras y el panel</label>
+            <default>true</default>
+        </entry>
+        <entry name="showTokenStats" type="Bool">
+            <label>Mostrar pestaña de estadísticas de uso de tokens</label>
+            <default>true</default>
+        </entry>
         <entry name="notificationsEnabled" type="Bool">
             <label>Avisar cuando una cuota supere el umbral</label>
             <default>true</default>

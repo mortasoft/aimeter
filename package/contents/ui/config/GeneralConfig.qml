@@ -18,6 +18,8 @@ KCM.SimpleKCM {
     property alias cfg_enableClaude: enableClaudeCheck.checked
     property alias cfg_enableAntigravity: enableAntigravityCheck.checked
     property alias cfg_showCompactText: showTextCheck.checked
+    property alias cfg_showTimeIndicator: showTimeIndicatorCheck.checked
+    property alias cfg_showTokenStats: showTokenStatsCheck.checked
     property alias cfg_notificationsEnabled: notifyEnabledCheck.checked
     property alias cfg_notifyThreshold: notifyThresholdSpin.value
     property alias cfg_notifyOpencode: notifyOpencodeCheck.checked
@@ -111,6 +113,16 @@ KCM.SimpleKCM {
         QQC.CheckBox {
             id: showTextCheck
             text: i18n("Mostrar el porcentaje junto al indicador del panel")
+        }
+
+        QQC.CheckBox {
+            id: showTimeIndicatorCheck
+            text: i18n("Mostrar indicador de tiempo transcurrido en barras y panel")
+        }
+
+        QQC.CheckBox {
+            id: showTokenStatsCheck
+            text: i18n("Mostrar pestaña de estadísticas de tokens")
         }
 
         QQC.SpinBox {

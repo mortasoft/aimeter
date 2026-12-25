@@ -21,6 +21,7 @@ ColumnLayout {
     property double nowMs: Date.now()
     property var historySeries: null
     property string historyRange: "24h"
+    property bool showTimeIndicator: true
 
     readonly property var result: providerState && providerState.result ? providerState.result : null
     readonly property bool loading: providerState ? !!providerState.loading : false
@@ -229,6 +230,8 @@ ColumnLayout {
                 delegate: MeterRow {
                     Layout.fillWidth: true
                     label: section.meterLabel(modelData)
+                    window: modelData.window || ""
+                    showTimeIndicator: section.showTimeIndicator
                     percent: modelData.percent
                     limited: modelData.limited
                     resetsAt: modelData.resetsAt || 0
@@ -269,6 +272,8 @@ ColumnLayout {
             label: modelData.index > 1
                 ? i18n("Presupuesto de Console #%1", modelData.index)
                 : i18n("Presupuesto de Console")
+            window: "monthly"
+            showTimeIndicator: section.showTimeIndicator
             percent: modelData.percent
             limited: modelData.limited
             resetsAt: modelData.resetsAt || 0

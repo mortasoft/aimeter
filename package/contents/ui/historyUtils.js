@@ -78,3 +78,60 @@ function estimateEta(points, currentPercent, resetsAt, nowMs) {
     var beforeReset = resetMs <= 0 || (now + etaMs) < resetMs;
     return { rate: ratePerHour, etaMs: etaMs, beforeReset: beforeReset };
 }
+
+function windowDurationMs(windowType, resetsAt) {
+    if (windowType === "5h") {
+        return 5 * 60 * 60 * 1000;
+    }
+    if (windowType === "weekly") {
+        return 7 * 24 * 60 * 60 * 1000;
+    }
+    if (windowType === "monthly") {
+        var resetMs = Number(resetsAt) || 0;
+        if (resetMs > 0) {
+            var resetDate = new Date(resetMs);
+            var year = resetDate.getUTCFullYear();
+            var month = resetDate.getUTCMonth();
+            var targetYear = month === 0 ? year - 1 : year;
+            var targetMonth = month === 0 ? 11 : month - 1;
+            var daysInPrevMonth = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+            var clampedDay = Math.min(resetDate.getUTCDate(), daysInPrevMonth);
+            var startMs = Date.UTC(
+                targetYear,
+                targetMonth,
+                clampedDay,
+                resetDate.getUTCHours(),
+                resetDate.getUTCMinutes(),
+                resetDate.getUTCSeconds(),
+                resetDate.getUTCMilliseconds()
+            );
+            var span = resetMs - startMs;
+            if (span > 0) {
+                return span;
+            }
+        }
+        return 30 * 24 * 60 * 60 * 1000;
+    }
+    return 0;
+}
+
+function timeProgress(windowType, resetsAt, nowMs) {
+    var resetMs = Number(resetsAt) || 0;
+    if (resetMs <= 0) {
+        return null;
+    }
+    var durationMs = windowDurationMs(windowType, resetMs);
+    if (durationMs <= 0) {
+        return null;
+    }
+    var now = (nowMs !== undefined && nowMs !== null) ? Number(nowMs) : Date.now();
+    var remainingMs = Math.max(0, resetMs - now);
+    var elapsedMs = Math.max(0, Math.min(durationMs, durationMs - (resetMs - now)));
+    var percent = Math.max(0, Math.min(100, (elapsedMs / durationMs) * 100));
+    return {
+        percent: percent,
+        elapsedMs: elapsedMs,
+        durationMs: durationMs,
+        remainingMs: remainingMs
+    };
+}
